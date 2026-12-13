@@ -1,0 +1,30 @@
+name: build-win-cuda
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ajpqs/test_llama.cpp
+          ref: b7d68b6eb1ff1d08226c0a60f5e3d2d54c83d5aa
+
+      - uses: Jimver/cuda-toolkit@v0.2.16
+        with:
+          cuda: '13.0.0'
+          method: network
+
+      - name: Configure
+        run: >
+          cmake -B build -G "Visual Studio 17 2022" -A x64
+          -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=120
+          -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_USE_PREBUILT_UI=OFF
+
+      - name: Build
+        run: cmake --build build --config Release -j 4 --target llama-server llama-bench
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llama-server-win-cuda
+          path: build/bin/Release/
