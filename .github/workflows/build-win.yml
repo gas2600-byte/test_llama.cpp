@@ -1,30 +1,39 @@
-name: build-win-cuda
+name: build-win
 on: workflow_dispatch
 
 jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ajpqs/test_llama.cpp
           ref: b7d68b6eb1ff1d08226c0a60f5e3d2d54c83d5aa
 
       - uses: Jimver/cuda-toolkit@v0.2.36
         with:
-          cuda: '13.5.0'
+          cuda: '13.3.1'
           method: network
 
       - name: Configure
         run: >
           cmake -B build -G "Visual Studio 17 2022" -A x64
-          -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=120
-          -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_USE_PREBUILT_UI=OFF
+          -DGGML_CUDA=ON
+          -DCMAKE_CUDA_ARCHITECTURES=120
+          -DLLAMA_BUILD_TESTS=OFF
+          -DLLAMA_USE_PREBUILT_UI=OFF
 
       - name: Build
         run: cmake --build build --config Release -j 4 --target llama-server llama-bench
 
-      - uses: actions/upload-artifact@v4
+      - name: Collect CUDA DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build\bin\Release | Out-Null
+          Get-ChildItem "$env:CUDA_PATH\bin\cudart64_*.dll","$env:CUDA_PATH\bin\cublas64_*.dll","$env:CUDA_PATH\bin\cublasLt64_*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination build\bin\Release\
+          Get-ChildItem build\bin\Release | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v7
         with:
           name: llama-server-win-cuda
           path: build/bin/Release/
